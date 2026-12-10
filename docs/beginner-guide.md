@@ -36,7 +36,6 @@ This document explains the repository for someone who is new to AWS, Lambda, CDK
   - [Layer 1: The toolchain stack](#layer-1-the-toolchain-stack)
   - [Layer 2: The application stack](#layer-2-the-application-stack)
   - [Why there are multiple deploy modes](#why-there-are-multiple-deploy-modes)
-  - [Direct deploy mode](#direct-deploy-mode)
 - [8. Local Development, Explained](#8-local-development-explained)
   - [Node.js dependencies](#nodejs-dependencies)
   - [Python dependencies](#python-dependencies)
@@ -51,8 +50,9 @@ This document explains the repository for someone who is new to AWS, Lambda, CDK
   - ["Stateless means unimportant"](#stateless-means-unimportant)
   - ["There is a complete stateful deployment path already"](#there-is-a-complete-stateful-deployment-path-already)
 - [12. File Reading Order for New Team Members](#12-file-reading-order-for-new-team-members)
-- [13. Short Glossary](#13-short-glossary)
-- [14. One-Sentence Summary](#14-one-sentence-summary)
+- [13. Using an AI Assistant](#13-using-an-ai-assistant)
+- [14. Short Glossary](#14-short-glossary)
+- [15. One-Sentence Summary](#15-one-sentence-summary)
 
 ## 1. What This Repository Is
 
@@ -290,7 +290,7 @@ This repo currently contains these important stack concepts:
 - `HelloWorldStack`
   Creates the actual application resources such as the Lambda, IAM role, layer, and EventBridge rule.
 - `StatefulStack`
-  Still a placeholder template and not fully configured yet.
+  Still a placeholder template and not fully configured yet. Delete it if you do not need it.
 
 ## 5. The Repository Structure
 
@@ -421,27 +421,19 @@ This is defined in:
 
 ### Why there are multiple deploy modes
 
-`bin/deploy.ts` chooses what CDK creates based on `deployMode`.
+`bin/deploy.ts` chooses what CDK creates based on the `deployMode` context value (passed as
+`-c deployMode=...`). The `pnpm cdk-stateless` and `pnpm cdk-stateful` scripts set it for you.
 
-The important modes are:
+The modes are:
 
 - `stateless`
-  Creates the pipeline stack.
-- `direct`
-  Deploys `HelloWorldStack` directly into the current AWS account and region.
+  Creates the pipeline stack that deploys the application stack to `beta`, `gamma` and `prod`.
 - `stateful`
-  Placeholder mode for future stateful infrastructure. It is not ready in this template.
+  Placeholder mode for stateful infrastructure (databases, buckets, queues). It is not ready in
+  this template. Delete it if your service has no stateful resources.
 
-### Direct deploy mode
-
-The `direct` mode is useful for manual development or experiments because it bypasses the toolchain pipeline and deploys the application stack directly.
-
-In `direct` mode:
-
-- account comes from `CDK_DEFAULT_ACCOUNT`
-- region comes from `CDK_DEFAULT_REGION` or defaults to `ap-southeast-2`
-- event bus comes from `EVENT_BUS_NAME` or defaults to `OrcaBusMain`
-- stage is set to `dev`
+To try changes in `beta` by hand, deploy the pipeline sub-stack as shown in the README under
+"CDK Commands".
 
 ## 8. Local Development, Explained
 
@@ -503,7 +495,7 @@ That means:
 ```sh
 make install
 make check
-make test
+pnpm test
 ```
 
 What they do:
@@ -512,8 +504,8 @@ What they do:
   Installs Node dependencies with `pnpm install --frozen-lockfile`
 - `make check`
   Runs security and formatting checks for the root project
-- `make test`
-  Runs TypeScript compile plus Jest tests
+- `pnpm test`
+  Runs TypeScript compile plus Jest tests. Docker must be running
 
 ### Python app
 
@@ -542,6 +534,9 @@ What they do:
 This repo is a template, so several values still represent the example service.
 
 Typical changes include:
+
+The quickest route is the `use-template` AI skill (see [section 13](#13-using-an-ai-assistant)).
+By hand, the steps are in the README under "Using This Template". In short:
 
 1. Rename the service from `hello-world` to the real service name.
 2. Update incoming and outgoing event names.
@@ -607,7 +602,20 @@ If someone is completely new to the project, this is the best reading order:
 
 That order helps because it goes from overview to infrastructure to runtime logic to deployment automation.
 
-## 13. Short Glossary
+## 13. Using an AI Assistant
+
+You do not have to do the template work by hand. The repository includes guidance for AI coding
+assistants (Claude Code and Kiro). Open the repository in one of them and:
+
+- ask it to "use the template" to rename the service and get a list of the `TODO:` items you
+  still need to fill in
+- ask it to "update dependencies" to bring the root packages up to date safely
+
+Start with `AGENTS.md` and `.ai/README.md` to see how it is organised. The assistant does not
+commit, push or deploy. You review the changes and run the checks. Never paste secrets or real
+patient data into a prompt.
+
+## 14. Short Glossary
 
 - `Event`: a message saying that something happened
 - `OrcaBus event bus` (`OrcaBusMain`): the shared channel through which all OrcaBus platform services communicate
@@ -620,6 +628,6 @@ That order helps because it goes from overview to infrastructure to runtime logi
 - `Stateless`: does not persist business data long term
 - `Pydantic`: Python library for validating structured data
 
-## 14. One-Sentence Summary
+## 15. One-Sentence Summary
 
 This repository is a template for an event-driven AWS service where TypeScript CDK defines the cloud resources and a Python Lambda reacts to EventBridge events, validates them, and emits a new event.

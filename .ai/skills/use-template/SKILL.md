@@ -105,8 +105,8 @@ developer's own logic. Do not write the service's business logic yourself.
      need a real stateful stack class holding the database, bucket or queue"
    - that creating the GitHub repository, pushing, and the first pipeline deploy are theirs to do
 
-   Then offer to remove this skill: delete `.ai/skills/use-template/` and
-   `.kiro/skills/use-template/`, remove its row from the Skills table in `.ai/README.md` (if it
+   Then offer to remove this skill: delete `.ai/skills/use-template/`,
+   `.kiro/skills/use-template/` and `.claude/skills/use-template/`, remove its row from the Skills table in `.ai/README.md` (if it
    was the only row, replace the table with "No skills yet."), and run
    `<PY> .ai/scripts/check_skills.py`.
 
