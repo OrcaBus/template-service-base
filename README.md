@@ -4,12 +4,15 @@ Hello World Service
 - [Hello World Service](#hello-world-service)
   - [New Here? Start Here](#new-here-start-here)
   - [Using This Template](#using-this-template)
-    - [1. Rename the service](#1-rename-the-service)
-    - [2. Wire up the stateless pipeline](#2-wire-up-the-stateless-pipeline)
-    - [3. Decide on stateful infrastructure](#3-decide-on-stateful-infrastructure)
-    - [4. Replace the Lambda logic](#4-replace-the-lambda-logic)
-    - [5. Update tests](#5-update-tests)
-    - [6. Update this README](#6-update-this-readme)
+    - [Option A: with an AI assistant (recommended)](#option-a-with-an-ai-assistant-recommended)
+    - [Option B: by hand](#option-b-by-hand)
+      - [1. Rename the service](#1-rename-the-service)
+      - [2. Wire up the stateless pipeline](#2-wire-up-the-stateless-pipeline)
+      - [3. Decide on stateful infrastructure](#3-decide-on-stateful-infrastructure)
+      - [4. Replace the Lambda logic](#4-replace-the-lambda-logic)
+      - [5. Update tests](#5-update-tests)
+      - [6. Update this README](#6-update-this-readme)
+  - [Working With AI Assistants](#working-with-ai-assistants)
   - [Service Description](#service-description)
     - [Name \& responsibility](#name--responsibility)
     - [Description](#description)
@@ -27,13 +30,13 @@ Hello World Service
     - [Stateless](#stateless)
     - [CDK Commands](#cdk-commands)
     - [Stacks](#stacks)
+    - [Event Archive](#event-archive)
   - [Development](#development)
     - [Project Structure](#project-structure)
     - [Setup](#setup)
       - [Requirements](#requirements)
       - [Install Dependencies](#install-dependencies)
       - [First Steps](#first-steps)
-    - [Conventions](#conventions)
     - [Linting \& Formatting](#linting--formatting)
     - [Testing](#testing)
   - [Glossary \& References](#glossary--references)
@@ -58,19 +61,46 @@ That guide explains:
 Using This Template
 --------------------------------------------------------------------------------
 
-This repository is a working example. To build a real service from it, go through the checklist below.
+This repository is a working "Hello World" example. To build a real service from it, do the
+following **in this order**:
 
-### 1. Rename the service
+1. Create your new repository from this template (GitHub: **Use this template**), clone it, and
+   create a branch. Pre-commit blocks commits to `main`.
+2. Follow Option A or Option B below.
+3. Search the code for `TODO:` and fill each one in. These mark the app logic that only you can write.
+4. Run `make install`, `make check-all`, `cd app && make test`, and `pnpm test` (Docker must be running).
+
+Renaming only changes the deployment side (stack, pipeline and repo names). The example events,
+Lambda and EventBridge rule stay as Hello World until you replace them (steps 4 and 5 of Option B).
+
+### Option A: with an AI assistant (recommended)
+
+The repo ships a `use-template` skill that asks a few questions, renames everything, removes the
+stateful stack if you do not need one, runs the checks, and lists the `TODO:` items left for you.
+
+1. Open the repository in [Claude Code](https://claude.com/claude-code) or Kiro.
+2. Ask: `use the use-template skill` (or just "turn this template into a new service").
+3. Answer the questions, then review the table of names it shows and reply "yes".
+4. Review the diff (`git diff`), then commit on your branch.
+
+The skill never commits, pushes, creates the GitHub repository or deploys. See
+[Working With AI Assistants](#working-with-ai-assistants) for more.
+
+### Option B: by hand
+
+Do the same work yourself with this checklist.
+
+#### 1. Rename the service
 
 | What | Where |
 | ---- | ----- |
-| Module directory name | Rename `app/hello_world/` to your service name |
-| Event source constant | `infrastructure/stage/constants.ts` → `OUTGOING_EVENT_SOURCE` |
-| Incoming event filter | `infrastructure/stage/constants.ts` → `INCOMING_WORKFLOW_NAME` |
-| Incoming event detail type | `infrastructure/stage/constants.ts` → `INCOMING_DETAIL_TYPE` |
+| Module directory name | Rename `app/hello_world/` to your service name in `snake_case`, and update the imports and the Lambda handler path in `infrastructure/stage/deployment-stack.ts` |
+| Outgoing event source (CDK side) | `infrastructure/stage/constants.ts` → `OUTGOING_EVENT_SOURCE` |
+| Outgoing event source and detail type (app side) | `app/<module>/lambdas/handler.py` → `EVENT_SOURCE`, `EVENT_DETAIL_TYPE`. Keep in sync with the constant above |
+| Incoming event filter | `infrastructure/stage/constants.ts` → `INCOMING_EVENT_SOURCE`, `INCOMING_DETAIL_TYPE`, `INCOMING_WORKFLOW_NAME` |
 | CDK stack name | `bin/deploy.ts` → `'OrcaBusStatelessHelloWorldStack'` |
 
-### 2. Wire up the stateless pipeline
+#### 2. Wire up the stateless pipeline
 
 In `infrastructure/toolchain/stateless-stack.ts`, update:
 
@@ -78,29 +108,71 @@ In `infrastructure/toolchain/stateless-stack.ts`, update:
 - `stackName` — your CloudFormation stack name
 - `pipelineName` — your CodePipeline name (convention: `OrcaBus-Stateless{ServiceName}`)
 
-### 3. Decide on stateful infrastructure
+#### 3. Decide on stateful infrastructure
 
-If your service needs databases, buckets, or queues: fill in the TODOs in `infrastructure/toolchain/stateful-stack.ts` and `bin/deploy.ts`.
+A _stateful_ resource is one that must be kept and not redeployed casually: a database, an S3
+bucket or a queue. Lambda functions and EventBridge rules are _stateless_ and are not affected.
 
-If not: delete `infrastructure/toolchain/stateful-stack.ts` and remove the `stateful` branch from `bin/deploy.ts`.
+If your service needs a stateful resource: fill in the TODOs in `infrastructure/toolchain/stateful-stack.ts` and `bin/deploy.ts`.
 
-### 4. Replace the Lambda logic
+If not (the usual case): delete `infrastructure/toolchain/stateful-stack.ts`, remove the
+`StatefulStack` import and the `stateful` branch from `bin/deploy.ts`, remove the `cdk-stateful`
+script from `package.json`, and remove the trailing TODO comment in `test/toolchain.test.ts`.
 
-- `app/hello_world/lambdas/handler.py` — replace the hello-world business logic
-- `app/hello_world/models.py` — replace the Pydantic models with your event shapes
+#### 4. Replace the Lambda logic
 
-### 5. Update tests
+- `app/<module>/lambdas/handler.py` — replace the hello-world business logic
+- `app/<module>/models.py` — replace the Pydantic models with your event shapes
+- `infrastructure/stage/deployment-stack.ts` — adjust the Lambda and the EventBridge rule to match
+
+Before inventing event names or shapes, check the platform rules (see
+[`.ai/context/platform-rules.md`](.ai/context/platform-rules.md)).
+
+#### 5. Update tests
 
 - `app/tests/conftest.py` — update the sample event fixture
 - `app/tests/test_handler.py` — rewrite tests for your handler
 - `test/stage.test.ts` — update CDK assertions to match your stack resources
 
-### 6. Update this README
+#### 6. Update this README
 
 - Service name, description
 - Consumed and published events tables
 - Stateless resources list under [Stateless](#stateless)
 - Remove the [Using This Template](#using-this-template) section
+- In `AGENTS.md`, replace the "Template status" section with a short "Service" section (what it is, events consumed and emitted)
+
+
+Working With AI Assistants
+--------------------------------------------------------------------------------
+
+This repo is set up so an AI coding assistant (Claude Code or Kiro) can work in it safely.
+Everything is written once under [`.ai/`](.ai/README.md) and each tool only points there.
+
+| File or folder | What it is for |
+| -------------- | -------------- |
+| `AGENTS.md` | Short rules every assistant reads first. `CLAUDE.md` imports it for Claude Code |
+| `.ai/context/` | Facts about this repo (layout, commands, `app/` contract) and how to read the platform rules |
+| `.ai/skills/` | Step-by-step procedures the assistant follows (the real instructions) |
+| `.claude/skills/`, `.kiro/skills/` | Small stubs so each tool can find the skills |
+| `.ai/logs/` | Output written by skills, such as dependency update logs |
+
+**Skills available**
+
+| Skill | Say something like | What it does |
+| ----- | ------------------ | ------------ |
+| `use-template` | "use the template", "rename hello-world to my service" | Converts this template into a new service. Removes itself when done |
+| `update-dependencies` | "update dependencies" | Applies minor and patch updates, upgrades majors one step at a time after reading the release notes, and reverts and logs anything it is unsure about |
+
+**Good practice**
+
+- Work on a branch and review `git diff` before committing. Assistants do not commit or push unless you ask.
+- Never paste secrets, tokens, or real patient or participant data into a prompt.
+- Platform rules (event naming and design) live in the private `OrcaBus/ai-context` repository.
+  The assistant reads them with the GitHub CLI, so run `gh auth login` first.
+- AI output is not authoritative. You are responsible for the code you commit, so read it and run
+  `make check-all` and the tests.
+- After adding or changing a skill, run `python3 .ai/scripts/check_skills.py`.
 
 
 Service Description
@@ -230,6 +302,7 @@ All OrcaBus events are recorded in a universal event archive, partitioned by dat
 | Prod | `s3://orcabus-universal-events-archive-472057503814/events/` |
 
 Use the archive to replay or inspect past events when debugging or onboarding a new service.
+You need AWS access to the relevant account to read these buckets.
 
 
 Development
@@ -280,9 +353,9 @@ make install
 
 #### First Steps
 
-Before using this template, search for all instances of `TODO:` comments in the codebase and update them as appropriate for your service. This includes replacing placeholder values (such as stack names, GitHub repo, and pipeline names).
-
-### Conventions
+Search for all instances of `TODO:` in the codebase and update them for your service. This
+includes replacing placeholder values (such as stack names, GitHub repo, and pipeline names). See
+[Using This Template](#using-this-template) for the full order of work.
 
 ### Linting & Formatting
 
@@ -296,6 +369,7 @@ To run linting and formatting checks on the root project, use:
 make check
 ```
 
+`make check` also verifies the AI skill stubs (`python3 .ai/scripts/check_skills.py`).
 To also lint the app (Python), use `check-all` — this is what CI runs:
 
 ```sh
